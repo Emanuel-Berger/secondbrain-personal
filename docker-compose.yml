@@ -1,0 +1,13 @@
+services:
+  secondbrain:
+    build: .
+    container_name: secondbrain-personal
+    ports:
+      - "8000:8000"
+    environment:
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY:-}
+      - WIKI_AGENT_MODEL=${WIKI_AGENT_MODEL:-openrouter/free}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

@@ -1,0 +1,50 @@
+---
+konzept: kaparthy-second-brain
+quelle: 20260618-105835.md, 20260618-110101.md, 20260618-111521.md
+letzte_aktualisierung: 2026-06-22
+status: veraltet
+zusammengefuehrt_in: karpathy-second-brain
+verknuepft_mit: [llm-wiki-vs-rag, second-brain-claude, rag-overview, neurosymbolische-systeme]
+---
+# Karpathy's Second Brain
+
+## Kurzfassung
+Ein selbstaktualisierendes Wissenssystem, das Rohdaten in `/raw/` sammelt und strukturierte, verdichtete Konzepte in `/wiki/` generiert. Es kombiniert die Prinzipien eines **LLM-Wiki** mit **Agenten-basierter Automatisierung**, um eine stabile Wissensbasis ohne klassische RAG-Pipeline aufzubauen. Ideal für kleine bis mittelgroße Wissensbasen, die direkt im Kontext eines LLMs genutzt werden.
+
+## Details
+
+### Struktur
+- **`/raw/`**: Rohdaten (Notizen, Artikel, Transkripte) werden chronologisch und unverändert gespeichert.
+- **`/wiki/`**: Verdichtete, thematische Seiten nach dem Schema-Format. Jede Seite fasst ein Konzept zusammen und verlinkt zu verwandten Themen.
+- **`agents.md`**: Definiert die Regeln für den Agenten (z. B. wie Rohdaten zu Wiki-Seiten verdichtet werden).
+- **`log.md`**: Protokoll aller Änderungen und Operationen.
+- **`index.md`**: Startseite als Inhaltsverzeichnis für Nutzer und Agenten.
+
+### Workflow
+1. **Rohdaten sammeln**: Neue Notizen landen in `/raw/`.
+2. **Agenten verarbeiten**: Ein Agent (z. B. Claude Code) analysiert die Notizen und entscheidet, ob:
+   - Ein neues Konzept entsteht → Neue Wiki-Seite angelegt.
+   - Bestehende Konzepte ergänzt werden → Wiki-Seite aktualisiert.
+   - Vage Ideen markiert werden → Offene Frage (`flag_open_question`).
+3. **Wiki aktualisieren**: Der Agent verdichtet die Inhalte und fügt sie in die passende Wiki-Seite ein.
+4. **Verlinkungen herstellen**: Thematisch verwandte Konzepte werden gegenseitig verlinkt.
+
+### Vorteile
+- **Keine Retrieval-Pipeline nötig**: Das gesamte Wissen liegt direkt im Kontext des LLMs.
+- **Automatisierte Verdichtung**: Rohdaten werden nicht einfach kopiert, sondern zu wiederverwendbaren Konzepten verarbeitet.
+- **Skalierbar für kleine bis mittelgroße Wissensbasen**: Bis zu ~50.000 Tokens passen in den Kontext moderner LLMs (z. B. Claude 3.5 Sonnet).
+- **Einfache Integration**: Nutzer können direkt mit dem Wiki interagieren, ohne Suchmechanismen.
+
+### Herausforderungen
+- **Wissensredundanz**: Bei sehr großen Wissensbasen kann die Verdichtung zu Informationsverlust führen.
+- **Aktualisierungsaufwand**: Bei häufigen Änderungen müssen Wiki-Seiten manuell oder automatisiert angepasst werden.
+- **Fehlende dynamische Abfrage**: Im Gegensatz zu RAG kann nicht gezielt nach spezifischen Passagen gesucht werden.
+
+### Vergleich mit RAG
+Karpathys Ansatz ersetzt klassische RAG-Pipelines durch ein **statisches, aber direkt im Kontext verfügbares Wissen**. Während RAG für große, dynamische Datenmengen geeignet ist, eignet sich das Second Brain für **kompakte, stabile Wissensbasen**, bei denen die Zuverlässigkeit durch direkte Kontextnutzung höher ist.
+
+## Verwandte Gedanken
+- [[llm-wiki-vs-rag]] (Vergleich mit RAG und Hybridansätzen)
+- [[second-brain-claude]] (Einsatz von Claude als Agent)
+- [[rag-overview]] (Herausforderungen und Alternativen zu RAG)
+- [[neurosymbolische-systeme]] (Mögliche Ergänzung für strukturierte Daten)
