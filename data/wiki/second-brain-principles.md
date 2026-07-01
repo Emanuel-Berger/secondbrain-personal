@@ -3,7 +3,7 @@ konzept: second-brain-principles
 quelle: 20260618-105835.md, 20260618-110101.md, 20260620-083306.md
 letzte_aktualisierung: 2026-06-20T09:00:00Z
 status: stabil
-verknuepft_mit: [second-brain-ansatz-kaparthy, llm-wiki-vs-rag, wissensmanagement]
+verknuepft_mit: [second-brain-ansatz-kaparthy, llm-wiki-vs-rag, wissensmanagement, second-brain-development-challenges, kaparthy-second-brain, llm-wiki-konzept, rag-overview, rag-llm-wiki-integration, neurosymbolische-systeme, wissensmanagement-und-erp, ki-und-fuehrung, narm-methodik]
 ---
 
 

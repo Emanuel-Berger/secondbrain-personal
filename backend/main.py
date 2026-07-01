@@ -925,17 +925,25 @@ def duplicates_page():
     <h1>🔍 Duplikat-Scanner</h1>
     {scan_info}
 
-    <div style="margin-bottom:20px;">
+    <div style="margin-bottom:20px;display:flex;gap:12px;flex-wrap:wrap;">
       <form method="post" action="/duplicates/scan">
         <button type="submit" style="padding:10px 20px;margin:0;">
           Scan jetzt ausführen
         </button>
       </form>
-      <p class="meta" style="margin-top:8px;">
-        Der Scan vergleicht alle Wiki-Seiten paarweise auf inhaltliche Ähnlichkeit.
-        Bei Grenzfällen wird kurz das LLM befragt (kostet einen API-Call pro Grenzfall-Paar).
-      </p>
+      <form method="post" action="/duplicates/cleanup">
+        <button type="submit" class="muted" style="padding:10px 20px;margin:0;">
+          Veraltete Seiten aufräumen
+        </button>
+      </form>
     </div>
+    <p class="meta">
+      <strong>Scan:</strong> vergleicht alle Wiki-Seiten paarweise auf Ähnlichkeit.
+      &nbsp;·&nbsp;
+      <strong>Aufräumen:</strong> verschiebt alle Seiten mit Status „veraltet"
+      nach <code>data/archive/</code> – nützlich wenn noch alte Seiten
+      aus früheren Läufen übrig sind.
+    </p>
 
     <h2>Offene Kandidaten ({len(pending)})</h2>
     {pending_html}
@@ -997,13 +1005,20 @@ async def merge_duplicates(request: Request):
             f'<p><a href="/duplicates">← Zurück</a></p>'
         )
     else:
+        archived_html = ""
+        if result.get("archived"):
+            archived_list = "".join(f"<li><code>{f}</code></li>" for f in result["archived"])
+            archived_html = (
+                f'<p class="meta">Originalseiten ins Archiv verschoben '
+                f'(<code>data/archive/</code>):</p><ul>{archived_list}</ul>'
+            )
         body = (
             f'<h1>Zusammengeführt</h1>'
             f'<div class="card">'
             f'<p>Neue Seite erstellt: '
             f'<a href="/wiki/{result["new_slug"]}">'
             f'<strong>{result["new_slug"]}</strong></a></p>'
-            f'<p>Die Originalseiten wurden als <em>veraltet</em> markiert.</p>'
+            f'{archived_html}'
             f'</div>'
             f'<p><a href="/duplicates">← Zur Duplikat-Übersicht</a> &nbsp;|&nbsp; '
             f'<a href="/wiki/{result["new_slug"]}">Neue Seite ansehen →</a></p>'
@@ -1032,4 +1047,37 @@ async def ignore_duplicate(request: Request):
             '<p>Wird beim nächsten Scan erneut geprüft.</p>'
             '<p><a href="/duplicates">← Zurück</a></p>')
     )
+
+
+@app.post("/duplicates/cleanup")
+def cleanup_stale_pages():
+    import duplicate_scanner
+    result = duplicate_scanner.archive_stale_pages()
+
+    if result["count"] == 0:
+        body = (
+            '<h1>Aufräumen abgeschlossen</h1>'
+            '<div class="card">'
+            '<p>Keine veralteten Seiten in <code>data/wiki/</code> gefunden.</p>'
+            '</div>'
+            '<p><a href="/duplicates">← Zurück</a></p>'
+        )
+    else:
+        rows = "".join(
+            f'<tr><td><code>{m["original"]}</code></td>'
+            f'<td><code>{m["archived"]}</code></td></tr>'
+            for m in result["moved"]
+        )
+        body = (
+            f'<h1>Aufräumen abgeschlossen</h1>'
+            f'<div class="card">'
+            f'<p><strong>{result["count"]}</strong> veraltete Seite(n) '
+            f'nach <code>data/archive/</code> verschoben:</p>'
+            f'<table><tr><th>Original</th><th>Archiviert als</th></tr>'
+            f'{rows}</table>'
+            f'</div>'
+            f'<p><a href="/duplicates">← Zurück</a> &nbsp;|&nbsp; '
+            f'<a href="/wiki">Wiki-Übersicht</a></p>'
+        )
+    return HTMLResponse(page_wrapper("Aufräumen", body))
 

@@ -3,7 +3,7 @@ konzept: wissensmanagement
 quelle: 20260619-044121.md, 20260619-104145.md, 20260618-110101.md, 20260618-110615.md, 20260620-083306.md, 20260620-083509.md, 20260620-084654.md
 letzte_aktualisierung: 2026-06-22
 status: stabil
-verknuepft_mit: [kaparthy-second-brain, rag-overview, llm-wiki-vs-rag, rag-llm-wiki-integration, neurosymbolische-systeme, wissensmanagement-und-erp, second-brain-claude]
+verknuepft_mit: [kaparthy-second-brain, rag-overview, llm-wiki-vs-rag, rag-llm-wiki-integration, neurosymbolische-systeme, wissensmanagement-und-erp, second-brain-claude, ki-und-fuehrung, second-brain-development-challenges, second-brain-principles, llm-wiki-konzept, narm-methodik]
 ---
 # Wissensmanagement: Strategien, Methoden und Integration mit KI-Systemen
 

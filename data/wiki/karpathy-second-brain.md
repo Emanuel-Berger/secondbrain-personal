@@ -4,7 +4,7 @@ konzept: karpathy-second-brain
 quelle: 20260618-105835.md, 20260618-110101.md, 20260618-111521.md
 letzte_aktualisierung: 2026-06-22
 status: stabil
-verknuepft_mit: [llm-wiki-vs-rag, second-brain-claude, rag-overview, neurosymbolische-systeme, claude-code]
+verknuepft_mit: [llm-wiki-vs-rag, second-brain-claude, rag-overview, neurosymbolische-systeme, claude-code, second-brain-development-challenges, ki-und-fuehrung]
 ---
 
 # Karpathy's Second Brain

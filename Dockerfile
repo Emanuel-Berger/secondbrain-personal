@@ -16,7 +16,7 @@ COPY data/ data/
 # data/ muss beschreibbar sein (Notizen, Wiki-Seiten, SQLite-DB werden
 # zur Laufzeit hineingeschrieben) - relevant falls spaeter mit
 # nicht-root User gearbeitet wird
-RUN mkdir -p data/raw data/wiki
+RUN mkdir -p data/raw data/wiki data/archive
 
 EXPOSE 8000
 
