@@ -3,7 +3,7 @@ konzept: narm-methodik
 quelle: 20260618-121402.md
 letzte_aktualisierung: 2026-06-22
 status: stabil
-verknuepft_mit: []
+verknuepft_mit: [narm, ki-und-fuehrung, wissensmanagement, kaparthy-second-brain, second-brain-principles, second-brain-development-challenges, rag-overview, rag-llm-wiki-integration, neurosymbolische-systeme, llm-wiki-vs-rag, llm-wiki-konzept, wissensmanagement-und-erp]
 ---
 # NeuroAffektives Beziehungsmodell (NARM): Psychotherapeutischer Ansatz für Bindungstraumata
 

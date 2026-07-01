@@ -3,7 +3,7 @@ konzept: rag-overview
 quelle: 20260618-110615.md, 20260618-111521.md, 20260619-104145.md, 20260620-083306.md, 20260620-083509.md, 20260620-084654.md
 letzte_aktualisierung: 2026-06-22
 status: stabil
-verknuepft_mit: [kaparthy-second-brain, llm-wiki-vs-rag, wissensmanagement-und-erp, neurosymbolische-systeme, rag-llm-wiki-integration, second-brain-claude, wissensmanagement]
+verknuepft_mit: [kaparthy-second-brain, llm-wiki-vs-rag, wissensmanagement-und-erp, neurosymbolische-systeme, rag-llm-wiki-integration, second-brain-claude, wissensmanagement, second-brain-development-challenges, second-brain-principles, llm-wiki-konzept, narm-methodik, ki-und-fuehrung]
 ---
 # Retrieval Augmented Generation (RAG): Grundlagen, Vorteile, Herausforderungen und Integration mit LLM-Wiki
 

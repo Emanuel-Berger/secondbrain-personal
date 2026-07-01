@@ -3,7 +3,7 @@ konzept: rag-llm-wiki-integration
 quelle: 20260618-111521.md, 20260618-121402.md, 20260620-083306.md, 20260620-083509.md, 20260620-084654.md, 20260619-104145.md
 letzte_aktualisierung: 2026-06-22
 status: stabil
-verknuepft_mit: [llm-wiki-vs-rag, rag-overview, neurosymbolische-systeme, wissensmanagement-und-erp, wissensmanagement]
+verknuepft_mit: [llm-wiki-vs-rag, rag-overview, neurosymbolische-systeme, wissensmanagement-und-erp, wissensmanagement, kaparthy-second-brain, second-brain-development-challenges, second-brain-principles, llm-wiki-konzept, narm-methodik, ki-und-fuehrung]
 ---
 # Integration von RAG und LLM-Wiki: Hybridansätze für effizientes Wissensmanagement
 

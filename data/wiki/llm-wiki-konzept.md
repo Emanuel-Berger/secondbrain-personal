@@ -3,7 +3,7 @@ konzept: llm-wiki-konzept
 quelle: 20260618-110101.md, 20260618-111521.md
 letzte_aktualisierung: 2024-06-18
 status: stabil
-verknuepft_mit: [retrieval-augmented-generation, wissensmanagement, llm-wiki-vs-rag, karpathy-second-brain]
+verknuepft_mit: [retrieval-augmented-generation, wissensmanagement, llm-wiki-vs-rag, karpathy-second-brain, kaparthy-second-brain, second-brain-principles, rag-overview, rag-llm-wiki-integration, neurosymbolische-systeme, wissensmanagement-und-erp, ki-und-fuehrung, narm-methodik]
 ---
 
 # LLM-Wiki Konzept

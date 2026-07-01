@@ -48,6 +48,10 @@ def _extract_meta_and_text(path: Path) -> dict:
     title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
     title = title_match.group(1).strip() if title_match else path.stem
 
+    # Status aus Front-Matter lesen
+    status_match = re.search(r"^status:\s*(\S+)", raw, re.MULTILINE)
+    status = status_match.group(1).strip() if status_match else "unbekannt"
+
     # Kurzfassung (Abschnitt "## Kurzfassung" oder erste 300 Zeichen)
     summary_match = re.search(
         r"##\s+Kurzfassung\s*\n(.*?)(?=\n##|\Z)", content, re.DOTALL
@@ -57,8 +61,9 @@ def _extract_meta_and_text(path: Path) -> dict:
     return {
         "slug":    path.stem,
         "title":   title,
+        "status":  status,
         "summary": summary,
-        "text":    f"{title} {summary}",  # kombiniert fuer Textvergleich
+        "text":    f"{title} {summary}",
     }
 
 
@@ -110,10 +115,23 @@ Zahl:"""
 def run_scan() -> dict:
     """
     Fuehrt einen vollstaendigen Duplikat-Scan durch.
-    Gibt ein Ergebnis-Dict zurueck mit:
-      pages_scanned, candidates_found, details (Liste der Kandidaten)
+    Loescht vor dem Start alle bisherigen 'pending'-Eintraege –
+    der neue Scan ersetzt die alten Ergebnisse komplett.
+    Bereits bearbeitete Eintraege (merged/rejected/ignored) bleiben erhalten.
+    Seiten mit status=veraltet werden vom Scan ausgeschlossen.
     """
+    # Alte pending-Ergebnisse entfernen damit das Dashboard nur
+    # den aktuellen Stand zeigt
+    with database.get_db() as conn:
+        deleted = conn.execute(
+            "DELETE FROM duplicate_candidates WHERE status = 'pending'"
+        ).rowcount
+        if deleted:
+            print(f"[Scanner] {deleted} alte pending-Eintraege geloescht")
+
+    # Veraltete Seiten ausschliessen - warten bereits auf Archivierung
     pages = [_extract_meta_and_text(p) for p in sorted(WIKI_DIR.glob("*.md"))]
+    pages = [p for p in pages if p.get("status") != "veraltet"]
     n = len(pages)
 
     if n < 2:
@@ -132,37 +150,33 @@ def run_scan() -> dict:
             text_sim = _text_similarity(a["text"], b["text"])
 
             if text_sim < THRESHOLD_TEXT:
-                # Zu unterschiedlich – kein LLM-Call noetig
                 continue
 
             if text_sim >= THRESHOLD_CLEAR:
-                # Eindeutig aehnlich – kein LLM-Call noetig
                 llm_sim = None
                 final_sim = text_sim
             else:
-                # Grenzfall – LLM entscheiden lassen
                 llm_sim = _llm_similarity(a, b)
                 final_sim = llm_sim
                 llm_calls += 1
 
-            # Nur speichern wenn finale Aehnlichkeit relevant
             if final_sim >= THRESHOLD_TEXT:
                 entry_id = database.upsert_duplicate_candidate(
                     a["slug"], b["slug"], text_sim, llm_sim
                 )
                 candidates.append({
-                    "id":             entry_id,
-                    "slug_a":         a["slug"],
-                    "slug_b":         b["slug"],
-                    "title_a":        a["title"],
-                    "title_b":        b["title"],
+                    "id":              entry_id,
+                    "slug_a":          a["slug"],
+                    "slug_b":          b["slug"],
+                    "title_a":         a["title"],
+                    "title_b":         b["title"],
                     "similarity_text": round(text_sim, 2),
                     "similarity_llm":  round(llm_sim, 2) if llm_sim else None,
-                    "final":          round(final_sim, 2),
+                    "final":           round(final_sim, 2),
                 })
 
     database.log_scan(n, len(candidates))
-    print(f"[Scanner] {n} Seiten geprüft, {len(candidates)} Kandidaten, {llm_calls} LLM-Calls")
+    print(f"[Scanner] {n} Seiten geprueft, {len(candidates)} Kandidaten, {llm_calls} LLM-Calls")
     return {
         "pages_scanned":    n,
         "candidates_found": len(candidates),
@@ -171,11 +185,31 @@ def run_scan() -> dict:
     }
 
 
+ARCHIVE_DIR = Path(__file__).parent.parent / "data" / "archive"
+
+
+def _archive_page(path: Path) -> Path:
+    """
+    Verschiebt eine Wiki-Seite in data/archive/.
+    Falls dort bereits eine Datei mit demselben Namen existiert,
+    wird ein Zeitstempel angehängt um Überschreiben zu verhindern.
+    """
+    from datetime import datetime
+    ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
+    target = ARCHIVE_DIR / path.name
+    if target.exists():
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        target = ARCHIVE_DIR / f"{path.stem}-{stamp}.md"
+    path.rename(target)
+    return target
+
+
 def merge_pages(slug_a: str, slug_b: str, candidate_id: str) -> dict:
     """
     Fuehrt zwei Wiki-Seiten per LLM zusammen.
-    - Erstellt eine neue, vereinte Seite
-    - Markiert beide Originalseiten als 'veraltet'
+    - Erstellt eine neue, vereinte Seite in data/wiki/
+    - Verschiebt beide Originalseiten sofort nach data/archive/
+      (verhindert dass sie beim naechsten Scan erneut auftauchen)
     - Gibt die neue Wiki-Seite als Dict zurueck
     """
     from llm_provider import call_llm, LLMCallError
@@ -203,7 +237,7 @@ Fuehre diese zwei Wiki-Seiten zu einer einzigen, optimalen Seite zusammen.
 
 Regeln:
 - Behalte den besten/praegnantesten Titel
-- Verwende als Slug den praenangnantesten der beiden Slugs (oder einen neuen besseren)
+- Verwende als Slug den praegnantesten der beiden Slugs (oder einen neuen besseren)
 - Fuehre Kurzfassung und Details zusammen (kein Inhalt verlieren)
 - Kombiniere alle Quellen aus beiden 'quelle:'-Feldern
 - Behalte alle Verlinkungen aus 'verknuepft_mit' beider Seiten
@@ -226,21 +260,21 @@ Antworte NUR mit dem vollstaendigen Markdown-Inhalt der neuen Seite, nichts sons
     slug_match = re.search(r"konzept:\s*([a-z0-9\-]+)", merged_content)
     new_slug = slug_match.group(1) if slug_match else f"{slug_a}-merged"
 
-    # Neue Seite schreiben
+    # Originalseiten zuerst ins Archiv verschieben (nicht nur markieren).
+    # Muss VOR dem Schreiben der neuen Seite passieren: das LLM darf laut Prompt
+    # einen der beiden Original-Slugs als neuen Slug wiederverwenden - wuerde die
+    # neue Seite zuerst geschrieben, wuerde sie hier faelschlich mitarchiviert,
+    # sobald new_slug == slug_a/slug_b ist.
+    archived = []
+    for path in [path_a, path_b]:
+        if path.exists():
+            archive_path = _archive_page(path)
+            archived.append(archive_path.name)
+
+    # Neue zusammengefuehrte Seite schreiben (ggf. unter einem der alten Slugs -
+    # der Pfad ist jetzt frei, da die Originaldatei bereits archiviert wurde)
     new_path = WIKI_DIR / f"{new_slug}.md"
     new_path.write_text(merged_content, encoding="utf-8")
-
-    # Originalseiten als veraltet markieren
-    for slug, path in [(slug_a, path_a), (slug_b, path_b)]:
-        old_content = path.read_text(encoding="utf-8")
-        # Status auf 'veraltet' setzen und Verweis ergänzen
-        updated = re.sub(r"status:\s*\w+", f"status: veraltet", old_content)
-        if "zusammengefuehrt_in:" not in updated:
-            updated = updated.replace(
-                f"status: veraltet",
-                f"status: veraltet\nzusammengefuehrt_in: {new_slug}"
-            )
-        path.write_text(updated, encoding="utf-8")
 
     # Datenbank aktualisieren
     database.update_duplicate_status(candidate_id, "merged")
@@ -249,4 +283,26 @@ Antworte NUR mit dem vollstaendigen Markdown-Inhalt der neuen Seite, nichts sons
         "status":      "ok",
         "new_slug":    new_slug,
         "new_content": merged_content,
+        "archived":    archived,
     }
+
+
+def archive_stale_pages() -> dict:
+    """
+    Manueller Aufräum-Job: verschiebt alle Wiki-Seiten mit
+    status='veraltet' nach data/archive/.
+    Wird über den Button 'Veraltete Seiten aufräumen' im Dashboard
+    ausgeloest – als Sicherheitsnetz falls veraltete Seiten aus
+    frueheren Laeufen noch in data/wiki/ liegen.
+    """
+    moved = []
+    for path in sorted(WIKI_DIR.glob("*.md")):
+        content = path.read_text(encoding="utf-8")
+        if re.search(r"status:\s*veraltet", content):
+            archive_path = _archive_page(path)
+            moved.append({
+                "original": path.name,
+                "archived": archive_path.name,
+            })
+    return {"moved": moved, "count": len(moved)}
+
