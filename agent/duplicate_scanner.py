@@ -260,17 +260,21 @@ Antworte NUR mit dem vollstaendigen Markdown-Inhalt der neuen Seite, nichts sons
     slug_match = re.search(r"konzept:\s*([a-z0-9\-]+)", merged_content)
     new_slug = slug_match.group(1) if slug_match else f"{slug_a}-merged"
 
-    # Neue zusammengefuehrte Seite schreiben
-    new_path = WIKI_DIR / f"{new_slug}.md"
-    new_path.write_text(merged_content, encoding="utf-8")
-
-    # Originalseiten sofort ins Archiv verschieben (nicht nur markieren)
-    # → verhindert erneutes Auftauchen beim naechsten Duplikat-Scan
+    # Originalseiten zuerst ins Archiv verschieben (nicht nur markieren).
+    # Muss VOR dem Schreiben der neuen Seite passieren: das LLM darf laut Prompt
+    # einen der beiden Original-Slugs als neuen Slug wiederverwenden - wuerde die
+    # neue Seite zuerst geschrieben, wuerde sie hier faelschlich mitarchiviert,
+    # sobald new_slug == slug_a/slug_b ist.
     archived = []
     for path in [path_a, path_b]:
         if path.exists():
             archive_path = _archive_page(path)
             archived.append(archive_path.name)
+
+    # Neue zusammengefuehrte Seite schreiben (ggf. unter einem der alten Slugs -
+    # der Pfad ist jetzt frei, da die Originaldatei bereits archiviert wurde)
+    new_path = WIKI_DIR / f"{new_slug}.md"
+    new_path.write_text(merged_content, encoding="utf-8")
 
     # Datenbank aktualisieren
     database.update_duplicate_status(candidate_id, "merged")

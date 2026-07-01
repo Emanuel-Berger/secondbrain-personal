@@ -392,10 +392,12 @@ def upsert_duplicate_candidate(slug_a: str, slug_b: str,
 def get_duplicate_candidates(status: str | None = None) -> list[dict]:
     with get_db() as conn:
         query = "SELECT * FROM duplicate_candidates"
+        params: tuple = ()
         if status:
-            query += f" WHERE status = '{status}'"
+            query += " WHERE status = ?"
+            params = (status,)
         query += " ORDER BY COALESCE(similarity_llm, similarity_text) DESC"
-        rows = conn.execute(query).fetchall()
+        rows = conn.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
 
