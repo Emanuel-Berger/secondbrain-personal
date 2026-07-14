@@ -57,6 +57,11 @@ def startup():
 def shutdown():
     from scheduler import stop_scheduler
     stop_scheduler()
+    try:
+        import neo4j_client
+        neo4j_client.close_driver()
+    except ImportError:
+        pass  # neo4j-Paket (noch) nicht installiert - kein Grund den Shutdown zu blockieren
 
 
 # ── Gemeinsame UI-Bausteine ───────────────────────────────────────────────────
@@ -358,6 +363,14 @@ def graph_view():
     body = """
     <h1>Wissens-Graph</h1>
     <p class="meta">Knoten = Wiki-Seiten · Linien = Verknüpfungen · Klick öffnet die Seite · Ziehen/Zoomen möglich</p>
+    <div style="margin-bottom:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+      <form method="post" action="/graph/neo4j/sync">
+        <button type="submit" class="muted" style="padding:8px 16px;margin:0;">
+          Nach Neo4j synchronisieren
+        </button>
+      </form>
+      <a href="/graph/neo4j">→ In Neo4j-Graph ansehen</a>
+    </div>
     <div id="graph-empty" class="empty" style="display:none;">Noch keine verlinkten Seiten vorhanden.</div>
     <svg id="graph-svg" width="100%" height="600"
          style="border:1px solid #e5e7eb;border-radius:8px;cursor:grab;"></svg>
@@ -400,21 +413,238 @@ def graph_view():
     return HTMLResponse(page_wrapper("Wissens-Graph", body, active="/graph"))
 
 
+# ── Wissens-Graph in Neo4j (zusaetzlich zur lokalen D3-Ansicht) ───────────────
+
+@app.post("/graph/neo4j/sync")
+def sync_graph_to_neo4j():
+    import neo4j_client
+    from graph_builder import build_graph
+
+    try:
+        data = build_graph()
+        result = neo4j_client.sync_graph(data["nodes"], data["edges"])
+    except neo4j_client.Neo4jNotConfigured as e:
+        body = (
+            f'<h1>Neo4j nicht konfiguriert</h1>'
+            f'<div class="card" style="border-color:#dc2626;"><p>{e}</p>'
+            f'<p class="meta">Bitte NEO4J_URI / NEO4J_USERNAME / NEO4J_PASSWORD als '
+            f'Umgebungsvariablen setzen (siehe <code>.env.example</code>).</p></div>'
+            f'<p><a href="/graph">← Zurück</a></p>'
+        )
+        return HTMLResponse(page_wrapper("Neo4j-Fehler", body))
+    except Exception as e:
+        body = (
+            f'<h1>Fehler bei der Neo4j-Synchronisierung</h1>'
+            f'<div class="card" style="border-color:#dc2626;"><p>{e}</p></div>'
+            f'<p><a href="/graph">← Zurück</a></p>'
+        )
+        return HTMLResponse(page_wrapper("Neo4j-Fehler", body))
+
+    body = f"""
+    <h1>Neo4j-Synchronisierung abgeschlossen</h1>
+    <div class="card">
+      <p>Knoten geschrieben: <strong>{result['nodes_written']}</strong></p>
+      <p>Kanten geschrieben: <strong>{result['edges_written']}</strong></p>
+    </div>
+    <p><a href="/graph/neo4j">→ In Neo4j-Graph ansehen</a> &nbsp;|&nbsp;
+       <a href="/graph">← Zurück</a></p>
+    """
+    return HTMLResponse(page_wrapper("Neo4j-Sync", body))
+
+
+@app.get("/graph/neo4j/data")
+def graph_neo4j_data():
+    import neo4j_client
+    try:
+        data = neo4j_client.fetch_graph()
+    except neo4j_client.Neo4jNotConfigured:
+        return JSONResponse({"nodes": [], "edges": [], "error": "not_configured"})
+    except Exception as e:
+        return JSONResponse({"nodes": [], "edges": [], "error": str(e)}, status_code=502)
+    return JSONResponse(data)
+
+
+@app.get("/graph/neo4j", response_class=HTMLResponse)
+def graph_neo4j_view():
+    body = """
+    <h1>Wissens-Graph (Neo4j)</h1>
+    <p class="meta">Wird direkt aus der Neo4j-Aura-Instanz gelesen (Wiki-Seiten,
+       Rohnotizen und offene Fragen als Knoten) ·
+       <a href="/graph">← Lokale Graph-Ansicht</a></p>
+    <div id="graph-empty" class="empty" style="display:none;"></div>
+    <svg id="graph-svg" width="100%" height="600"
+         style="border:1px solid #e5e7eb;border-radius:8px;cursor:grab;"></svg>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+    <script>
+    (async function(){
+      const res = await fetch('/graph/neo4j/data');
+      const data = await res.json();
+      const emptyEl = document.getElementById('graph-empty');
+      const svgEl = document.getElementById('graph-svg');
+
+      if (data.error) {
+        emptyEl.textContent = data.error === 'not_configured'
+          ? 'Neo4j ist nicht konfiguriert (NEO4J_URI/NEO4J_USERNAME/NEO4J_PASSWORD fehlen).'
+          : ('Fehler beim Laden aus Neo4j: ' + data.error);
+        emptyEl.style.display = 'block';
+        svgEl.style.display = 'none';
+        return;
+      }
+      if (!data.nodes.length) {
+        emptyEl.textContent = 'Noch keine Daten in Neo4j - erst oben auf /graph synchronisieren.';
+        emptyEl.style.display = 'block';
+        svgEl.style.display = 'none';
+        return;
+      }
+
+      const svg=d3.select('#graph-svg'), W=svg.node().clientWidth||800, H=600;
+      svg.attr('viewBox',`0 0 ${W} ${H}`);
+      const g=svg.append('g');
+      svg.call(d3.zoom().scaleExtent([0.3,3]).on('zoom',e=>g.attr('transform',e.transform)));
+
+      const COLORS = {wiki:'#2563eb', raw:'#16a34a', question:'#dc2626'};
+      data.nodes.forEach(n => { n.color = COLORS[n.type] || '#6b7280'; });
+
+      const sim=d3.forceSimulation(data.nodes)
+        .force('link',d3.forceLink(data.edges).id(d=>d.id).distance(120))
+        .force('charge',d3.forceManyBody().strength(-300))
+        .force('center',d3.forceCenter(W/2,H/2))
+        .force('collide',d3.forceCollide(36));
+      const link=g.selectAll('line').data(data.edges).join('line')
+        .attr('stroke','#cbd5e1').attr('stroke-width',2);
+      const node=g.selectAll('g.node').data(data.nodes).join('g')
+        .attr('class','node').style('cursor',d=>d.url?'pointer':'default')
+        .call(d3.drag()
+          .on('start',(e,d)=>{if(!e.active)sim.alphaTarget(0.3).restart();d.fx=d.x;d.fy=d.y;})
+          .on('drag', (e,d)=>{d.fx=e.x;d.fy=e.y;})
+          .on('end',  (e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
+      node.append('circle').attr('r',18).attr('fill',d=>d.color)
+        .attr('stroke','#fff').attr('stroke-width',2);
+      node.append('text')
+        .text(d=>{ const l=d.label||d.id; return l.length>18 ? l.slice(0,16)+'…' : l; })
+        .attr('text-anchor','middle').attr('dy',32)
+        .attr('font-size','11px').attr('fill','#1f2937');
+      node.on('click',(e,d)=>{ if(d.url) window.location.href=d.url; });
+      sim.on('tick',()=>{
+        link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y)
+            .attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+        node.attr('transform',d=>`translate(${d.x},${d.y})`);
+      });
+    })();
+    </script>
+    """
+    return HTMLResponse(page_wrapper("Neo4j-Graph", body, active="/graph"))
+
+
 # ── Offene Fragen ─────────────────────────────────────────────────────────────
 
 @app.get("/gaps", response_class=HTMLResponse)
 def list_gaps():
-    gaps = [g for g in database.get_pending_optimizations() if g["type"]=="knowledge_gap"]
+    grouped = database.get_all_questions_by_status()
+    gaps = grouped.get("pending", [])
+    resolved = grouped.get("resolved", [])
+
+    action_html = """
+    <div style="margin-bottom:20px;">
+      <form method="post" action="/gaps/agent/run">
+        <button type="submit" style="padding:10px 20px;margin:0;">
+          Fragen-Agent jetzt ausführen
+        </button>
+      </form>
+      <p class="meta" style="margin-top:8px;">
+        Prüft alle offenen Fragen gegen bestehende Wiki-Seiten und markiert sie
+        als beantwortet, wenn eine Seite das Thema bereits eindeutig abdeckt.
+        Schreibt selbst keine Wiki-Inhalte.
+      </p>
+    </div>
+    """
+
     if not gaps:
-        body = '<h1>Offene Fragen</h1><p class="empty">Keine offenen Fragen.</p>'
+        pending_html = '<p class="empty">Keine offenen Fragen.</p>'
     else:
-        items = "".join(
+        pending_html = "".join(
             f'<div class="card"><strong>{g["topic"] or "(ohne Thema)"}</strong><br>'
             f'<span class="meta">{g["description"]}</span></div>'
             for g in gaps
         )
-        body = f"<h1>Offene Fragen ({len(gaps)})</h1>{items}"
+
+    resolved_html = ""
+    if resolved:
+        rows = []
+        for r in resolved:
+            source = r.get("answer_source")
+            if source and (WIKI_DIR / f"{source}.md").exists():
+                source_html = f'<a href="/wiki/{source}">{source.replace("-", " ")}</a>'
+            elif source:
+                source_html = f'<span class="meta">{source} (nicht mehr vorhanden)</span>'
+            else:
+                source_html = '<span class="meta">—</span>'
+            rows.append(
+                f'<tr><td>{r["topic"] or "(ohne Thema)"}</td>'
+                f'<td>{r["description"]}</td>'
+                f'<td>{source_html}</td></tr>'
+            )
+        resolved_html = (
+            f'<h2>Beantwortete Fragen ({len(resolved)})</h2>'
+            f'<table><tr><th>Thema</th><th>Beschreibung</th><th>Beantwortet durch</th></tr>'
+            f'{"".join(rows)}</table>'
+        )
+
+    body = (
+        f"<h1>Offene Fragen ({len(gaps)})</h1>{action_html}{pending_html}{resolved_html}"
+    )
     return HTMLResponse(page_wrapper("Offene Fragen", body, active="/gaps"))
+
+
+@app.post("/gaps/agent/run")
+def trigger_question_agent():
+    import question_agent
+    result = question_agent.run_question_agent()
+    database.log_agent_run(
+        trigger="manual",
+        status=result["status"],
+        summary="[Fragen-Agent] " + (result.get("summary") or result.get("error") or ""),
+    )
+
+    if result["status"] == "error":
+        body = f"""
+        <h1>Fragen-Agent fehlgeschlagen</h1>
+        <div class="card" style="border-color:#dc2626;">
+          <p><strong>Provider:</strong> {result.get('provider','?')} /
+             <strong>Modell:</strong> {result.get('model','?')}</p>
+          <p><strong>Fehler:</strong> {result['error']}</p>
+          <p>Tipp: Provider/Modell unter <a href="/settings">Einstellungen</a> prüfen.</p>
+        </div>
+        <p><a href="/gaps">← Zurück</a></p>
+        """
+        return HTMLResponse(page_wrapper("Fragen-Agent-Fehler", body))
+
+    actions_html = "".join(
+        f'<div class="card"><strong>{a["tool"]}</strong>({a["args"]})<br>'
+        f'<span class="meta">{a["result"]}</span></div>'
+        for a in result["actions"]
+    ) or '<p class="empty">Keine Tool-Aufrufe protokolliert.</p>'
+
+    status_label = {"ok": "Abgeschlossen", "incomplete": "Sicherheitslimit erreicht"}.get(
+        result["status"], result["status"]
+    )
+
+    body = f"""
+    <h1>Fragen-Agent: {status_label}</h1>
+    <div class="card">
+      <p class="meta">Provider: <strong>{result.get('provider','?')}</strong> /
+         Modell: <strong>{result.get('model','?')}</strong></p>
+      <h3>Zusammenfassung</h3>
+      <p>{result['summary'] or '(keine)'}</p>
+    </div>
+    <h3>Tool-Aufrufe</h3>
+    {actions_html}
+    <p style="margin-top:24px;">
+      <a href="/gaps">→ Offene Fragen ansehen</a> &nbsp;|&nbsp;
+      <a href="/graph">→ Graph ansehen</a>
+    </p>
+    """
+    return HTMLResponse(page_wrapper("Fragen-Agent-Lauf", body))
 
 
 # ── Einstellungen: Provider/Modell + Zeitplan ─────────────────────────────────

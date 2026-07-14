@@ -3,7 +3,7 @@ konzept: second-brain-development-challenges
 quelle: 20260618-105835.md, 20260618-112056.md
 letzte_aktualisierung: 2026-06-22
 status: unklar
-verknuepft_mit: [karpathy-second-brain, rag-overview, second-brain-principles, rag-llm-wiki-integration, llm-wiki-vs-rag, wissensmanagement-und-erp, neurosymbolische-systeme, kaparthy-second-brain, wissensmanagement, narm-methodik, ki-und-fuehrung]
+verknuepft_mit: [karpathy-second-brain, rag-overview, second-brain-principles, rag-llm-wiki-integration, llm-wiki-vs-rag, wissensmanagement-und-erp, neurosymbolische-systeme, kaparthy-second-brain, wissensmanagement, narm-methodik, ki-und-fuehrung, llm-wiki-konzept]
 ---
 
 # Herausforderungen der Second Brain Entwicklung

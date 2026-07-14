@@ -105,6 +105,25 @@ eine thematische Nähe zwischen zwei Notizen erkennt. Der Graph liest diese
 Felder aus allen Wiki-Seiten aus und stellt sie als Knoten/Kanten-Diagramm
 dar (D3.js, force-directed layout, läuft komplett im Browser).
 
+## Wissens-Graph zusätzlich in Neo4j
+
+Optional lässt sich derselbe Wissens-Graph (Wiki-Seiten, Rohnotizen und offene
+Fragen als Knoten) zusätzlich in eine Neo4j-Aura-Instanz spiegeln:
+
+1. In `.env` die Zugangsdaten deiner Neo4j-Aura-Instanz eintragen (siehe
+   `.env.example`): `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`,
+   `NEO4J_DATABASE`. Ohne diese Variablen bleibt die Funktion einfach
+   deaktiviert – der Rest der App läuft unverändert weiter.
+2. Auf `/graph` den Button **„Nach Neo4j synchronisieren"** klicken. Das baut
+   den kompletten Graphen neu auf (alte Knoten/Kanten werden vorher entfernt,
+   damit archivierte Seiten nicht liegen bleiben).
+3. Unter `/graph/neo4j` wird derselbe Graph dann direkt aus Neo4j gelesen und
+   mit derselben D3.js-Visualisierung dargestellt. Die Daten liegen dort auch
+   für Abfragen über die Neo4j-Aura-Konsole (Cypher, Bloom, …) bereit.
+
+Die Synchronisierung läuft nur manuell (kein automatischer Hintergrund-Sync),
+damit keine unerwarteten Schreibzugriffe auf die Cloud-Instanz entstehen.
+
 ## Unterschiede zum Wiki-Chatbot-Prototyp
 
 - Eingabe erfolgt über Schnellnotizen statt Datei-Upload.

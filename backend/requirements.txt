@@ -5,3 +5,5 @@ pydantic==2.9.2
 python-multipart==0.0.12
 markdown==3.7
 mistralai==1.2.5
+neo4j>=5.24,<6.0
+certifi>=2024.7.4

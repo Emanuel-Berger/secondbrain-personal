@@ -108,10 +108,23 @@ def init_db():
             );
         """)
 
+        # Migration fuer bereits bestehende Datenbanken: 'optimizations' wurde
+        # urspruenglich ohne answer_source angelegt (CREATE TABLE IF NOT EXISTS
+        # legt die Spalte bei einer schon existierenden Tabelle nicht nachtraeglich an).
+        _ensure_column(conn, "optimizations", "answer_source", "TEXT")
+
         # Sinnvolle Default-Werte beim allerersten Start setzen,
         # ohne bestehende Einstellungen zu ueberschreiben.
         _set_default_setting(conn, "llm_provider", "openrouter")
         _set_default_setting(conn, "llm_model", "openrouter/free")
+
+
+def _ensure_column(conn, table: str, column: str, col_type: str):
+    """Fuegt einer bestehenden Tabelle eine Spalte hinzu, falls sie fehlt.
+    SQLite kennt kein 'ADD COLUMN IF NOT EXISTS', daher erst per PRAGMA pruefen."""
+    existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in existing:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_type}")
 
 
 def _set_default_setting(conn, key: str, value: str):
@@ -193,6 +206,20 @@ def get_pending_optimizations() -> list[dict]:
 def update_optimization_status(opt_id: str, status: str):
     with get_db() as conn:
         conn.execute("UPDATE optimizations SET status = ? WHERE id = ?", (status, opt_id))
+
+
+def resolve_optimization(opt_id: str, answer_source: str):
+    """
+    Markiert eine offene Frage als beantwortet und speichert den Slug der
+    Wiki-Seite, die sie beantwortet. Wird vom question_agent.py aufgerufen
+    (Tool 'resolve_question') und speist die BEANTWORTET_IN-Kante im
+    Wissensgraphen (siehe graph_builder.build_graph()).
+    """
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE optimizations SET status = 'resolved', answer_source = ? WHERE id = ?",
+            (answer_source, opt_id)
+        )
 
 
 def log_sync(filename: str, action: str, status: str, detail: str = ""):
@@ -425,6 +452,26 @@ def get_last_scan() -> dict | None:
             "SELECT * FROM scan_log ORDER BY created_at DESC LIMIT 1"
         ).fetchone()
         return dict(row) if row else None
+
+
+# ---------- Offene Fragen nach Status (fuer den Wissensgraph) -----------------
+
+def get_all_questions_by_status() -> dict[str, list[dict]]:
+    """
+    Liefert alle offenen Fragen (Typ 'knowledge_gap' aus der optimizations-Tabelle,
+    siehe tools.flag_open_question), gruppiert nach Status.
+    Wird von graph_builder.build_graph() genutzt, um Fragen als eigene Knoten
+    im Wissensgraphen darzustellen.
+    """
+    grouped: dict[str, list[dict]] = {"pending": [], "checked": [], "resolved": []}
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM optimizations WHERE type = 'knowledge_gap' ORDER BY created_at DESC"
+        ).fetchall()
+    for row in rows:
+        item = dict(row)
+        grouped.setdefault(item["status"], []).append(item)
+    return grouped
 
 
 def days_since_last_scan() -> int | None:

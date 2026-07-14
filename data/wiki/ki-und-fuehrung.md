@@ -3,7 +3,7 @@ konzept: ki-und-fuehrung
 quelle: 20260622-085845.md
 letzte_aktualisierung: 2026-06-22
 status: unklar
-verknuepft_mit: [wissensmanagement, karpathy-second-brain, second-brain-principles, llm-wiki-konzept, rag-overview, second-brain-claude]
+verknuepft_mit: [wissensmanagement, karpathy-second-brain, second-brain-principles, llm-wiki-konzept, rag-overview, second-brain-claude, second-brain-development-challenges]
 ---
 
 # KI und Führung
