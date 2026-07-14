@@ -32,6 +32,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 sys.path.append(str(Path(__file__).parent.parent / "agent"))
 sys.path.append(str(Path(__file__).parent))
 import database  # noqa: E402
