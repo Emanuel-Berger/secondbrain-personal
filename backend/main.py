@@ -65,68 +65,176 @@ def shutdown():
 
 
 # ── Gemeinsame UI-Bausteine ───────────────────────────────────────────────────
+# Dunkles Theme, an das per Base44 erstellte GUI-Design angelehnt (Farben/Radien/
+# Sidebar-Layout 1:1 übernommen). Die Funktionalität aller Routen ist unverändert -
+# nur .card/.badge/.meta/button-Varianten/table wurden neu gestaltet, dieselben
+# Klassennamen wie zuvor, damit an den Routen selbst kaum etwas geändert werden musste.
 
 STATUS_COLORS = {
-    "stabil": "#16a34a", "unklar": "#ea580c",
-    "luecke": "#dc2626", "veraltet": "#6b7280",
+    "stabil": "#22c55e", "unklar": "#f97316",
+    "luecke": "#ef4444", "veraltet": "#71717a",
 }
 
 PAGE_STYLE = """
 <style>
-  body { font-family:system-ui,sans-serif; max-width:860px; margin:24px auto;
-         padding:0 16px; line-height:1.6; color:#1f2937; }
-  h1   { border-bottom:2px solid #e5e7eb; padding-bottom:8px; }
-  .nav { margin-bottom:24px; display:flex; flex-wrap:wrap; gap:4px 16px; }
-  .nav a { color:#2563eb; text-decoration:none; }
-  .nav a:hover { text-decoration:underline; }
-  .card { border:1px solid #e5e7eb; border-radius:8px; padding:16px; margin-bottom:12px; }
-  .badge { display:inline-block; padding:2px 10px; border-radius:12px;
-           color:#fff; font-size:12px; font-weight:600; }
-  .meta  { color:#6b7280; font-size:14px; margin-bottom:16px; }
-  img    { max-width:100%; border-radius:6px; }
-  code   { background:#f4f4f4; padding:2px 6px; border-radius:4px; }
-  .note-box { border:2px solid #cbd5e1; border-radius:8px; padding:24px; margin-bottom:24px; }
-  textarea  { width:100%; min-height:140px; font-family:inherit; font-size:16px;
-              border:1px solid #cbd5e1; border-radius:6px; padding:10px; box-sizing:border-box; }
-  select    { border:1px solid #cbd5e1; border-radius:6px; padding:8px; font-size:14px; }
-  button    { background:#2563eb; color:#fff; border:none; border-radius:6px;
-              padding:10px 20px; cursor:pointer; font-size:15px; margin-top:10px; }
-  button:hover { background:#1d4ed8; }
-  button.danger { background:#dc2626; }
-  button.success { background:#16a34a; }
-  button.muted   { background:#6b7280; }
-  .empty { color:#9ca3af; font-style:italic; }
-  table  { border-collapse:collapse; width:100%; }
-  th,td  { border:1px solid #e5e7eb; padding:8px 12px; text-align:left; }
-  th     { background:#f9fafb; font-weight:600; }
-  @media(max-width:600px){ body{margin:12px auto;} .nav{font-size:14px;} }
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { font-family:system-ui,-apple-system,sans-serif; margin:0;
+         line-height:1.6; background:#0a0a0c; color:#e4e4e7; }
+  a { color:inherit; text-decoration:none; }
+  h1 { font-size:28px; font-weight:600; letter-spacing:-0.01em; color:#f4f4f5; margin:0 0 6px; }
+  h2 { font-size:16px; font-weight:600; color:#f4f4f5; margin:0 0 8px; }
+  h3 { font-size:14px; font-weight:600; color:#f4f4f5; margin:16px 0 6px; }
+
+  /* Sidebar */
+  .sidebar { position:fixed; top:0; left:0; z-index:40; height:100%; width:256px;
+             background:#111114; border-right:1px solid #26262b;
+             display:flex; flex-direction:column; transition:transform .2s ease; }
+  .sidebar-logo { height:64px; display:flex; align-items:center; gap:10px; padding:0 24px;
+                  border-bottom:1px solid #26262b; font-weight:600; font-size:18px;
+                  letter-spacing:-0.01em; color:#f4f4f5; }
+  .sidebar-logo svg { color:#7c6ef0; width:22px; height:22px; flex-shrink:0; }
+  .sidebar-nav { flex:1; padding:16px 12px; overflow-y:auto; display:flex; flex-direction:column; gap:2px; }
+  .sidebar-nav a { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:8px;
+                   font-size:14px; font-weight:500; color:#a1a1aa; transition:background .15s,color .15s; }
+  .sidebar-nav a svg { width:18px; height:18px; flex-shrink:0; }
+  .sidebar-nav a:hover { background:#161619; color:#e4e4e7; }
+  .sidebar-nav a.active { background:rgba(124,110,240,0.15); color:#7c6ef0; }
+
+  .mobile-header { display:none; }
+  .sidebar-backdrop { display:none; }
+
+  @media (max-width: 1023px) {
+    .sidebar { transform:translateX(-100%); }
+    .sidebar.open { transform:translateX(0); }
+    .mobile-header { display:flex; position:fixed; top:0; left:0; right:0; z-index:50; height:56px;
+                      align-items:center; justify-content:space-between; padding:0 16px;
+                      background:#111114; border-bottom:1px solid #26262b; }
+    .mobile-header .brand { display:flex; align-items:center; gap:8px; font-weight:600; color:#f4f4f5; }
+    .mobile-header .brand svg { width:20px; height:20px; color:#7c6ef0; }
+    .mobile-header button { background:none; border:none; color:#a1a1aa; padding:8px; margin:0; cursor:pointer; }
+    main { margin-left:0 !important; padding-top:56px !important; }
+    .sidebar-backdrop.open { display:block; position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.5); }
+  }
+
+  main { margin-left:256px; min-height:100vh; padding:40px 24px; }
+  .page { max-width:900px; margin:0 auto; }
+  .page-wide { max-width:100%; margin:0; }
+
+  .card { background:#161619; border:1px solid #26262b; border-radius:12px; padding:20px; margin-bottom:16px; }
+  .note-box { background:#161619; border:1px solid #26262b; border-radius:12px; padding:20px; margin-bottom:16px; }
+
+  .badge { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:9999px;
+           font-size:12px; font-weight:500; white-space:nowrap; }
+  .badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; flex-shrink:0; }
+
+  .meta  { color:#71717a; font-size:14px; margin-bottom:16px; }
+  .empty { color:#52525b; text-align:center; padding:48px 0; font-size:14px; }
+  img    { max-width:100%; border-radius:8px; }
+  code   { background:#1e1e24; padding:2px 6px; border-radius:4px; font-size:0.85em;
+           color:#e4e4e7; font-family:ui-monospace,monospace; border:1px solid #26262b; }
+
+  textarea, select, input[type=text], input[type=time], input[type=search] {
+    width:100%; background:#161619; border:1px solid #26262b; border-radius:8px;
+    padding:10px 14px; color:#e4e4e7; font-family:inherit; font-size:14px;
+    box-sizing:border-box; transition:border-color .15s;
+  }
+  textarea { min-height:140px; border-radius:12px; padding:16px 20px; font-size:15px; resize:vertical; }
+  textarea:focus, select:focus, input:focus {
+    outline:none; border-color:#7c6ef0; box-shadow:0 0 0 1px #7c6ef0;
+  }
+  textarea::placeholder, input::placeholder { color:#52525b; }
+
+  button { display:inline-flex; align-items:center; gap:8px; background:#7c6ef0; color:#fff;
+           border:none; border-radius:8px; padding:10px 20px; cursor:pointer;
+           font-size:14px; font-weight:500; margin-top:10px;
+           transition:background-color .15s,border-color .15s,opacity .15s; }
+  button svg { width:16px; height:16px; }
+  button:hover { background:#6d5ef0; }
+  button:disabled { opacity:0.4; cursor:not-allowed; }
+  button.danger  { background:#ef4444; }
+  button.danger:hover { background:#dc2626; }
+  button.success { background:#22c55e; }
+  button.success:hover { background:#16a34a; }
+  button.muted   { background:#111114; color:#e4e4e7; border:1px solid #26262b; }
+  button.muted:hover { background:#161619; border-color:#7c6ef0; }
+
+  .empty { font-style:normal; }
+  table  { border-collapse:collapse; width:100%; font-size:14px; }
+  th,td  { border:1px solid #26262b; padding:8px 12px; text-align:left; }
+  th     { background:#161619; font-weight:600; color:#f4f4f5; }
+  td     { color:#d4d4d8; }
+
+  .wiki-content { font-size: 15px; line-height: 1.75; }
+  .wiki-content h1 { font-size: 1.75rem; font-weight: 700; margin: 1.5rem 0 1rem; color: #f4f4f5; }
+  .wiki-content h2 { font-size: 1.4rem; font-weight: 600; margin: 1.25rem 0 0.75rem; color: #f4f4f5; }
+  .wiki-content h3 { font-size: 1.15rem; font-weight: 600; margin: 1rem 0 0.5rem; color: #f4f4f5; }
+  .wiki-content p { margin: 0.75rem 0; color: #d4d4d8; }
+  .wiki-content ul { list-style: disc; padding-left: 1.5rem; margin: 0.75rem 0; }
+  .wiki-content ol { list-style: decimal; padding-left: 1.5rem; margin: 0.75rem 0; }
+  .wiki-content li { margin: 0.25rem 0; color: #d4d4d8; }
+  .wiki-content code { background: #1e1e24; padding: 0.15rem 0.4rem; border-radius: 0.25rem; font-size: 0.85em; color: #e4e4e7; }
+  .wiki-content pre { background: #1e1e24; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin: 1rem 0; border: 1px solid #26262b; }
+  .wiki-content pre code { background: none; padding: 0; border:none; }
+  .wiki-content blockquote { border-left: 3px solid #7c6ef0; padding-left: 1rem; margin: 1rem 0; color: #a1a1aa; }
+  .wiki-content a { color: #7c6ef0; text-decoration: underline; text-underline-offset: 2px; }
+  .wiki-content a:hover { color: #6d5ef0; }
+  .wiki-content table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  .wiki-content th, .wiki-content td { border: 1px solid #26262b; padding: 0.5rem 0.75rem; text-align: left; }
+  .wiki-content th { background: #161619; font-weight: 600; color: #f4f4f5; }
+  .wiki-content hr { border: none; border-top: 1px solid #26262b; margin: 1.5rem 0; }
+  .wiki-content img { max-width: 100%; border-radius: 0.5rem; }
+
+  @media(max-width:600px){ main{padding:24px 16px;} }
 </style>
 """
 
+# (href, label, lucide-Icon-Name)
 NAV_ITEMS = [
-    ("/",           "Notiz"),
-    ("/raw",        "Rohnotizen"),
-    ("/wiki",       "Wiki"),
-    ("/graph",      "Graph"),
-    ("/gaps",       "Offene Fragen"),
-    ("/duplicates", "🔍 Duplikate"),
-    ("/imports",    "Import"),
-    ("/settings",   "⚙ Einstellungen"),
+    ("/",           "Notiz",         "brain"),
+    ("/raw",        "Rohnotizen",    "file-text"),
+    ("/wiki",       "Wiki",          "book-open"),
+    ("/graph",      "Graph",         "share-2"),
+    ("/gaps",       "Offene Fragen", "help-circle"),
+    ("/imports",    "Import",        "download"),
+    ("/duplicates", "Duplikate",     "copy"),
+    ("/settings",   "Einstellungen", "settings"),
 ]
 
 def nav_html(active: str = "") -> str:
     links = "".join(
-        f'<a href="{href}" style="{"font-weight:700" if href==active else ""}">{label}</a>'
-        for href, label in NAV_ITEMS
+        f'<a href="{href}" class="{"active" if href==active else ""}">'
+        f'<i data-lucide="{icon}"></i>{label}</a>'
+        for href, label, icon in NAV_ITEMS
     )
-    return f'<div class="nav">{links}</div>'
+    return f"""
+    <div class="mobile-header">
+      <div class="brand"><i data-lucide="brain"></i><span>Second Brain</span></div>
+      <button type="button" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+    </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleSidebar()"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo"><i data-lucide="brain"></i><span>Second Brain</span></div>
+      <nav class="sidebar-nav">{links}</nav>
+    </aside>
+    """
 
-def page_wrapper(title: str, body: str, active: str = "") -> str:
+def page_wrapper(title: str, body: str, active: str = "", wide: bool = False) -> str:
+    page_class = "page-wide" if wide else "page"
     return (
         f'<!DOCTYPE html><html lang="de"><head>'
         f'<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>{title}</title>{PAGE_STYLE}</head>'
-        f'<body>{nav_html(active)}{body}</body></html>'
+        f'<body>{nav_html(active)}<main><div class="{page_class}">{body}</div></main>'
+        f'<script src="https://unpkg.com/lucide@latest"></script>'
+        f'<script>'
+        f'lucide.createIcons();'
+        f'function toggleSidebar(){{'
+        f'document.getElementById("sidebar").classList.toggle("open");'
+        f'document.getElementById("sidebar-backdrop").classList.toggle("open");'
+        f'}}'
+        f'</script>'
+        f'</body></html>'
     )
 
 
@@ -151,43 +259,52 @@ def index():
     days = database.days_since_last_scan()
     if days is None:
         scan_hint = (
-            '<div class="card" style="border-color:#f59e0b;">'
-            '<p>💡 Der <strong>Duplikat-Scanner</strong> wurde noch nie ausgeführt. '
-            'Empfehlung: nach dem ersten Befüllen des Wikis einmal durchlaufen lassen.</p>'
-            '<a href="/duplicates"><button type="button" style="padding:6px 14px;margin:0;">'
+            '<div class="card" style="border-color:#f97316;">'
+            '<p style="margin:0 0 10px;"><i data-lucide="lightbulb" style="width:16px;height:16px;'
+            'vertical-align:-3px;color:#f97316;"></i> Der <strong>Duplikat-Scanner</strong> wurde '
+            'noch nie ausgeführt. Empfehlung: nach dem ersten Befüllen des Wikis einmal durchlaufen lassen.</p>'
+            '<a href="/duplicates"><button type="button" class="muted" style="padding:6px 14px;margin:0;">'
             'Zum Scanner</button></a></div>'
         )
     elif days >= 14:
         scan_hint = (
-            f'<div class="card" style="border-color:#f59e0b;">'
-            f'<p>💡 Der <strong>Duplikat-Scanner</strong> wurde vor {days} Tagen zuletzt ausgeführt. '
-            f'Empfehlung: gelegentlich prüfen ob Duplikate entstanden sind.</p>'
-            f'<a href="/duplicates"><button type="button" style="padding:6px 14px;margin:0;">'
+            f'<div class="card" style="border-color:#f97316;">'
+            f'<p style="margin:0 0 10px;"><i data-lucide="lightbulb" style="width:16px;height:16px;'
+            f'vertical-align:-3px;color:#f97316;"></i> Der <strong>Duplikat-Scanner</strong> wurde vor '
+            f'{days} Tagen zuletzt ausgeführt. Empfehlung: gelegentlich prüfen ob Duplikate entstanden sind.</p>'
+            f'<a href="/duplicates"><button type="button" class="muted" style="padding:6px 14px;margin:0;">'
             f'Zum Scanner</button></a></div>'
         )
 
     body = f"""
-    <h1>Second Brain</h1>
+    <h1>Schnellnotiz</h1>
+    <p class="meta">Erfasse einen Gedanken — er landet zeitgestempelt in data/raw/.</p>
     {last_info}
     {scan_hint}
-    <div class="note-box">
-      <form id="note-form">
-        <p>Gedanke, Notiz, Idee…</p>
-        <textarea id="note-content" placeholder="Was geht dir gerade durch den Kopf?" required></textarea>
-        <br><button type="submit">Speichern</button>
-      </form>
-      <p id="note-status" class="meta"></p>
-    </div>
-    <div class="note-box" style="border-color:#86efac;">
-      <p>Nachdem neue Notizen gespeichert wurden: Agent anstoßen.</p>
+    <form id="note-form">
+      <textarea id="note-content" placeholder="Gedanke, Notiz, Idee…" required autofocus></textarea>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;">
+        <span style="font-size:12px;color:#52525b;">⌘/Ctrl + Enter zum Speichern</span>
+        <button type="submit" id="note-submit"><i data-lucide="send"></i>Speichern</button>
+      </div>
+    </form>
+    <p id="note-status" class="meta" style="margin-top:8px;"></p>
+
+    <div class="card" style="margin-top:20px;">
+      <h2>Second-Brain-Agent</h2>
+      <p class="meta" style="margin-bottom:16px;">Verdichtet alle bisherigen Notizen zu Wiki-Seiten.</p>
       <form action="/agent/run" method="post">
-        <button type="submit" class="success">Second-Brain-Agent jetzt ausführen</button>
+        <button type="submit" class="muted"><i data-lucide="play"></i>Agent jetzt ausführen</button>
       </form>
     </div>
+
     <script>
-    document.getElementById('note-form').addEventListener('submit', async (e) => {{
-      e.preventDefault();
-      const content = document.getElementById('note-content').value;
+    const noteForm = document.getElementById('note-form');
+    const noteContent = document.getElementById('note-content');
+
+    async function saveNote() {{
+      const content = noteContent.value;
+      if (!content.trim()) return;
       const statusEl = document.getElementById('note-status');
       statusEl.textContent = 'Speichere…';
       const res = await fetch('/notes/new', {{
@@ -195,9 +312,14 @@ def index():
         body: JSON.stringify({{content}})
       }});
       if (res.ok) {{
-        document.getElementById('note-content').value = '';
+        noteContent.value = '';
         statusEl.textContent = '✓ Notiz gespeichert.';
       }} else {{ statusEl.textContent = 'Fehler beim Speichern.'; }}
+    }}
+
+    noteForm.addEventListener('submit', (e) => {{ e.preventDefault(); saveNote(); }});
+    noteContent.addEventListener('keydown', (e) => {{
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {{ e.preventDefault(); saveNote(); }}
     }});
     </script>
     """
@@ -227,7 +349,7 @@ def trigger_agent():
     if result["status"] == "error":
         body = f"""
         <h1>Agent-Lauf fehlgeschlagen</h1>
-        <div class="card" style="border-color:#dc2626;">
+        <div class="card" style="border-color:#ef4444;">
           <p><strong>Provider:</strong> {result.get('provider','?')} /
              <strong>Modell:</strong> {result.get('model','?')}</p>
           <p><strong>Fehler:</strong> {result['error']}</p>
@@ -304,14 +426,49 @@ def list_wiki():
     for p in pages:
         meta = parse_wiki_meta(p)
         status = meta.get("status", ["unbekannt"])[0]
-        color  = STATUS_COLORS.get(status, "#6b7280")
+        color  = STATUS_COLORS.get(status, "#71717a")
         title  = p.stem.replace("-", " ").title()
         items.append(
-            f'<div class="card">'
-            f'<a href="/wiki/{p.stem}" style="font-weight:600;font-size:16px;">{title}</a> '
-            f'<span class="badge" style="background:{color};">{status}</span></div>'
+            f'<a href="/wiki/{p.stem}" class="wiki-card" data-search="{title.lower()} {p.stem}">'
+            f'<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px;">'
+            f'<span style="font-weight:500;color:#f4f4f5;">{title}</span>'
+            f'<span class="badge" style="color:{color};background-color:{color}1a;">{status}</span>'
+            f'</div>'
+            f'<p style="font-size:12px;color:#52525b;font-family:ui-monospace,monospace;margin:0;">{p.stem}</p>'
+            f'</a>'
         )
-    return HTMLResponse(page_wrapper("Wiki", f"<h1>Wiki ({len(pages)})</h1>{''.join(items)}", active="/wiki"))
+    body = f"""
+    <h1>Wiki</h1>
+    <p class="meta">{len(pages)} Seiten</p>
+    <div style="position:relative;margin-bottom:16px;">
+      <input type="search" id="wiki-search" placeholder="Seiten durchsuchen…"
+             style="padding-left:38px;" oninput="filterWiki(this.value)">
+      <i data-lucide="search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);
+         width:16px;height:16px;color:#52525b;pointer-events:none;"></i>
+    </div>
+    <div id="wiki-grid" style="display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));">
+      {''.join(items)}
+    </div>
+    <p id="wiki-empty" class="empty" style="display:none;">Keine Treffer.</p>
+    <style>
+      .wiki-card {{ display:block; background:#161619; border:1px solid #26262b; border-radius:12px;
+                    padding:16px; transition:background-color .15s,border-color .15s; }}
+      .wiki-card:hover {{ background:#1c1c20; border-color:#3a3a42; }}
+    </style>
+    <script>
+    function filterWiki(query) {{
+      query = query.toLowerCase();
+      let visible = 0;
+      document.querySelectorAll('.wiki-card').forEach(card => {{
+        const match = card.dataset.search.includes(query);
+        card.style.display = match ? '' : 'none';
+        if (match) visible++;
+      }});
+      document.getElementById('wiki-empty').style.display = visible ? 'none' : 'block';
+    }}
+    </script>
+    """
+    return HTMLResponse(page_wrapper("Wiki", body, active="/wiki", wide=True))
 
 @app.get("/wiki/{topic}", response_class=HTMLResponse)
 def view_wiki_page(topic: str):
@@ -322,7 +479,7 @@ def view_wiki_page(topic: str):
     html_content = md.convert(path.read_text(encoding="utf-8"))
     meta = md.Meta or {}
     status = meta.get("status", ["unbekannt"])[0]
-    color  = STATUS_COLORS.get(status, "#6b7280")
+    color  = STATUS_COLORS.get(status, "#71717a")
 
     def replace_link(m):
         slug = m.group(1)
@@ -330,11 +487,14 @@ def view_wiki_page(topic: str):
     html_content = re.sub(r"\[\[([a-z0-9\-]+)\]\]", replace_link, html_content)
 
     body = (
-        f'<div class="meta">'
-        f'<span class="badge" style="background:{color};">{status}</span>'
-        f' &nbsp; Quelle: <code>{meta.get("quelle",["—"])[0]}</code>'
-        f' &nbsp; Aktualisiert: {meta.get("letzte_aktualisierung",["—"])[0]}</div>'
-        f'{html_content}'
+        f'<a href="/wiki" style="display:inline-flex;align-items:center;gap:8px;'
+        f'font-size:14px;color:#71717a;margin-bottom:20px;">'
+        f'<i data-lucide="arrow-left" style="width:16px;height:16px;"></i>Wiki</a>'
+        f'<div class="meta" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">'
+        f'<span class="badge" style="color:{color};background-color:{color}1a;">{status}</span>'
+        f'<span>Quelle: <code>{meta.get("quelle",["—"])[0]}</code></span>'
+        f'<span>Aktualisiert: {meta.get("letzte_aktualisierung",["—"])[0]}</span></div>'
+        f'<div class="wiki-content">{html_content}</div>'
     )
     return HTMLResponse(page_wrapper(topic, body, active="/wiki"))
 
@@ -349,7 +509,7 @@ def graph_data():
         meta   = parse_wiki_meta(p)
         status = meta.get("status", ["unbekannt"])[0]
         nodes.append({"id": p.stem, "label": p.stem.replace("-", " "),
-                      "status": status, "color": STATUS_COLORS.get(status, "#6b7280")})
+                      "status": status, "color": STATUS_COLORS.get(status, "#71717a")})
         for target in parse_links(meta):
             key = tuple(sorted([p.stem, target]))
             if key not in seen:
@@ -367,14 +527,15 @@ def graph_view():
     <div style="margin-bottom:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
       <form method="post" action="/graph/neo4j/sync">
         <button type="submit" class="muted" style="padding:8px 16px;margin:0;">
-          Nach Neo4j synchronisieren
+          <i data-lucide="database"></i>Nach Neo4j synchronisieren
         </button>
       </form>
-      <a href="/graph/neo4j">→ In Neo4j-Graph ansehen</a>
+      <a href="/graph/neo4j" style="display:inline-flex;align-items:center;gap:6px;color:#7c6ef0;font-size:14px;">
+        <i data-lucide="arrow-right" style="width:14px;height:14px;"></i>In Neo4j-Graph ansehen</a>
     </div>
     <div id="graph-empty" class="empty" style="display:none;">Noch keine verlinkten Seiten vorhanden.</div>
     <svg id="graph-svg" width="100%" height="600"
-         style="border:1px solid #e5e7eb;border-radius:8px;cursor:grab;"></svg>
+         style="border:1px solid #26262b;border-radius:12px;cursor:grab;background:#111114;display:block;"></svg>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
     <script>
     (async function(){
@@ -390,7 +551,7 @@ def graph_view():
         .force('center',d3.forceCenter(W/2,H/2))
         .force('collide',d3.forceCollide(42));
       const link=g.selectAll('line').data(data.edges).join('line')
-        .attr('stroke','#cbd5e1').attr('stroke-width',2);
+        .attr('stroke','#3a3a42').attr('stroke-width',2);
       const node=g.selectAll('g.node').data(data.nodes).join('g')
         .attr('class','node').style('cursor','pointer')
         .call(d3.drag()
@@ -398,10 +559,10 @@ def graph_view():
           .on('drag', (e,d)=>{d.fx=e.x;d.fy=e.y;})
           .on('end',  (e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
       node.append('circle').attr('r',22).attr('fill',d=>d.color)
-        .attr('stroke','#fff').attr('stroke-width',2);
+        .attr('stroke','#0a0a0c').attr('stroke-width',2);
       node.append('text').text(d=>d.label)
         .attr('text-anchor','middle').attr('dy',38)
-        .attr('font-size','12px').attr('fill','#1f2937');
+        .attr('font-size','12px').attr('fill','#e4e4e7');
       node.on('click',(e,d)=>window.location.href=`/wiki/${d.id}`);
       sim.on('tick',()=>{
         link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y)
@@ -411,7 +572,7 @@ def graph_view():
     })();
     </script>
     """
-    return HTMLResponse(page_wrapper("Wissens-Graph", body, active="/graph"))
+    return HTMLResponse(page_wrapper("Wissens-Graph", body, active="/graph", wide=True))
 
 
 # ── Wissens-Graph in Neo4j (zusaetzlich zur lokalen D3-Ansicht) ───────────────
@@ -427,7 +588,7 @@ def sync_graph_to_neo4j():
     except neo4j_client.Neo4jNotConfigured as e:
         body = (
             f'<h1>Neo4j nicht konfiguriert</h1>'
-            f'<div class="card" style="border-color:#dc2626;"><p>{e}</p>'
+            f'<div class="card" style="border-color:#ef4444;"><p>{e}</p>'
             f'<p class="meta">Bitte NEO4J_URI / NEO4J_USERNAME / NEO4J_PASSWORD als '
             f'Umgebungsvariablen setzen (siehe <code>.env.example</code>).</p></div>'
             f'<p><a href="/graph">← Zurück</a></p>'
@@ -436,7 +597,7 @@ def sync_graph_to_neo4j():
     except Exception as e:
         body = (
             f'<h1>Fehler bei der Neo4j-Synchronisierung</h1>'
-            f'<div class="card" style="border-color:#dc2626;"><p>{e}</p></div>'
+            f'<div class="card" style="border-color:#ef4444;"><p>{e}</p></div>'
             f'<p><a href="/graph">← Zurück</a></p>'
         )
         return HTMLResponse(page_wrapper("Neo4j-Fehler", body))
@@ -474,7 +635,7 @@ def graph_neo4j_view():
        <a href="/graph">← Lokale Graph-Ansicht</a></p>
     <div id="graph-empty" class="empty" style="display:none;"></div>
     <svg id="graph-svg" width="100%" height="600"
-         style="border:1px solid #e5e7eb;border-radius:8px;cursor:grab;"></svg>
+         style="border:1px solid #26262b;border-radius:12px;cursor:grab;background:#111114;display:block;"></svg>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
     <script>
     (async function(){
@@ -503,8 +664,8 @@ def graph_neo4j_view():
       const g=svg.append('g');
       svg.call(d3.zoom().scaleExtent([0.3,3]).on('zoom',e=>g.attr('transform',e.transform)));
 
-      const COLORS = {wiki:'#2563eb', raw:'#16a34a', question:'#dc2626'};
-      data.nodes.forEach(n => { n.color = COLORS[n.type] || '#6b7280'; });
+      const COLORS = {wiki:'#7c6ef0', raw:'#22c55e', question:'#ef4444'};
+      data.nodes.forEach(n => { n.color = COLORS[n.type] || '#71717a'; });
 
       const sim=d3.forceSimulation(data.nodes)
         .force('link',d3.forceLink(data.edges).id(d=>d.id).distance(120))
@@ -512,7 +673,7 @@ def graph_neo4j_view():
         .force('center',d3.forceCenter(W/2,H/2))
         .force('collide',d3.forceCollide(36));
       const link=g.selectAll('line').data(data.edges).join('line')
-        .attr('stroke','#cbd5e1').attr('stroke-width',2);
+        .attr('stroke','#3a3a42').attr('stroke-width',2);
       const node=g.selectAll('g.node').data(data.nodes).join('g')
         .attr('class','node').style('cursor',d=>d.url?'pointer':'default')
         .call(d3.drag()
@@ -520,11 +681,11 @@ def graph_neo4j_view():
           .on('drag', (e,d)=>{d.fx=e.x;d.fy=e.y;})
           .on('end',  (e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
       node.append('circle').attr('r',18).attr('fill',d=>d.color)
-        .attr('stroke','#fff').attr('stroke-width',2);
+        .attr('stroke','#0a0a0c').attr('stroke-width',2);
       node.append('text')
         .text(d=>{ const l=d.label||d.id; return l.length>18 ? l.slice(0,16)+'…' : l; })
         .attr('text-anchor','middle').attr('dy',32)
-        .attr('font-size','11px').attr('fill','#1f2937');
+        .attr('font-size','11px').attr('fill','#e4e4e7');
       node.on('click',(e,d)=>{ if(d.url) window.location.href=d.url; });
       sim.on('tick',()=>{
         link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y)
@@ -534,7 +695,7 @@ def graph_neo4j_view():
     })();
     </script>
     """
-    return HTMLResponse(page_wrapper("Neo4j-Graph", body, active="/graph"))
+    return HTMLResponse(page_wrapper("Neo4j-Graph", body, active="/graph", wide=True))
 
 
 # ── Offene Fragen ─────────────────────────────────────────────────────────────
@@ -549,7 +710,7 @@ def list_gaps():
     <div style="margin-bottom:20px;">
       <form method="post" action="/gaps/agent/run">
         <button type="submit" style="padding:10px 20px;margin:0;">
-          Fragen-Agent jetzt ausführen
+          <i data-lucide="sparkles"></i>Fragen-Agent jetzt ausführen
         </button>
       </form>
       <p class="meta" style="margin-top:8px;">
@@ -610,7 +771,7 @@ def trigger_question_agent():
     if result["status"] == "error":
         body = f"""
         <h1>Fragen-Agent fehlgeschlagen</h1>
-        <div class="card" style="border-color:#dc2626;">
+        <div class="card" style="border-color:#ef4444;">
           <p><strong>Provider:</strong> {result.get('provider','?')} /
              <strong>Modell:</strong> {result.get('model','?')}</p>
           <p><strong>Fehler:</strong> {result['error']}</p>
@@ -683,7 +844,7 @@ def imports_page():
     <div class="card">
       <form method="post" action="/imports/upload" enctype="multipart/form-data">
         <input type="file" name="file" accept=".json" required>
-        <button type="submit">Importieren</button>
+        <button type="submit"><i data-lucide="upload"></i>Importieren</button>
       </form>
       <p class="meta" style="margin-top:12px;margin-bottom:0;">
         Ein großer Export (viele Konversationen) kann mehrere hundert Rohnotizen erzeugen —
@@ -822,7 +983,7 @@ def settings_page():
         log_html = '<p class="empty">Noch keine Läufe protokolliert.</p>'
 
     body = f"""
-    <h1>⚙ Einstellungen</h1>
+    <h1>Einstellungen</h1>
 
     <!-- Schema -->
     <div class="card">
@@ -830,7 +991,7 @@ def settings_page():
       <p class="meta">Definiert die Regeln, nach denen der Agent das Wiki pflegt
          (Datei: <code>agent/schema.md</code>). Änderungen wirken beim nächsten Agenten-Lauf.</p>
       <a href="/settings/schema">
-        <button type="button" style="padding:8px 16px;margin-top:0;">Schema anzeigen / bearbeiten</button>
+        <button type="button" class="muted" style="padding:8px 16px;margin-top:0;">Schema anzeigen / bearbeiten</button>
       </a>
     </div>
 
@@ -852,7 +1013,7 @@ def settings_page():
           </select>
         </label>
         &nbsp;&nbsp;
-        <button type="submit" style="padding:8px 16px;margin-top:0;">Speichern</button>
+        <button type="submit" style="padding:8px 16px;margin-top:0;"><i data-lucide="save"></i>Speichern</button>
       </form>
       <p class="meta" style="margin-top:12px;">
         API-Keys werden als Umgebungsvariablen gesetzt:<br>
@@ -868,7 +1029,7 @@ def settings_page():
       {sched_html}
       <form action="/settings/schedule/add" method="post" style="margin-top:16px;">
         <label>Neue Uhrzeit (HH:MM):&nbsp;
-          <input type="time" name="time_hhmm" required style="padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+          <input type="time" name="time_hhmm" required style="width:auto;display:inline-block;">
         </label>
         &nbsp;
         <button type="submit" class="success" style="padding:8px 16px;margin-top:0;">Hinzufügen</button>
@@ -877,7 +1038,7 @@ def settings_page():
 
     <!-- Lauf-Protokoll -->
     <div class="card">
-      <h2>Letzte Agent-Läufe</h2>
+      <h2 style="display:flex;align-items:center;gap:8px;"><i data-lucide="history" style="width:16px;height:16px;"></i>Letzte Agent-Läufe</h2>
       {log_html}
     </div>
 
@@ -981,29 +1142,28 @@ def schema_view():
 
     <!-- Ansicht-/Edit-Umschalter -->
     <div style="display:flex;gap:8px;margin-bottom:16px;">
-      <button id="btn-view" onclick="showView()" class="success"
+      <button id="btn-view" onclick="showView()"
               style="padding:8px 16px;margin:0;">Anzeigen</button>
-      <button id="btn-edit" onclick="showEdit()"
-              style="padding:8px 16px;margin:0;background:#6b7280;">Bearbeiten</button>
+      <button id="btn-edit" onclick="showEdit()" class="muted"
+              style="padding:8px 16px;margin:0;">Bearbeiten</button>
     </div>
 
     <!-- Gerenderte Ansicht -->
     <div id="view-panel" class="card" style="min-height:300px;">
-      {rendered}
+      <div class="wiki-content">{rendered}</div>
     </div>
 
     <!-- Editor-Panel (anfangs versteckt) -->
     <div id="edit-panel" style="display:none;">
       <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <button onclick="showRaw()"    id="btn-raw"     style="padding:6px 14px;margin:0;background:#6b7280;">Rohtext</button>
-        <button onclick="showPreview()" id="btn-preview" style="padding:6px 14px;margin:0;background:#6b7280;">Vorschau</button>
+        <button onclick="showRaw()"    id="btn-raw"     class="muted" style="padding:6px 14px;margin:0;">Rohtext</button>
+        <button onclick="showPreview()" id="btn-preview" class="muted" style="padding:6px 14px;margin:0;">Vorschau</button>
       </div>
 
       <!-- Textarea -->
       <div id="raw-panel">
-        <textarea id="schema-editor" style="width:100%;min-height:420px;font-family:monospace;
-                  font-size:13px;border:1px solid #cbd5e1;border-radius:6px;
-                  padding:12px;box-sizing:border-box;"></textarea>
+        <textarea id="schema-editor" style="min-height:420px;font-family:ui-monospace,monospace;
+                  font-size:13px;border-radius:8px;"></textarea>
       </div>
 
       <!-- Vorschau -->
@@ -1012,10 +1172,10 @@ def schema_view():
       </div>
 
       <div style="margin-top:12px;display:flex;gap:8px;align-items:center;">
-        <button onclick="saveSchema()" class="success" style="padding:10px 20px;margin:0;">
+        <button onclick="saveSchema()" style="padding:10px 20px;margin:0;">
           Speichern
         </button>
-        <button onclick="showView()" style="padding:10px 20px;margin:0;background:#6b7280;">
+        <button onclick="showView()" class="muted" style="padding:10px 20px;margin:0;">
           Abbrechen
         </button>
         <span id="save-status" class="meta" style="margin-left:8px;"></span>
@@ -1025,6 +1185,11 @@ def schema_view():
     <script>
     // Rohtext aus dem Backend laden (einmalig beim ersten Wechsel in Edit-Modus)
     let rawLoaded = false;
+
+    function setActive(btnId, active) {{
+      const btn = document.getElementById(btnId);
+      btn.classList.toggle('muted', !active);
+    }}
 
     async function loadRaw() {{
       if (rawLoaded) return;
@@ -1037,15 +1202,15 @@ def schema_view():
     function showView() {{
       document.getElementById('view-panel').style.display = '';
       document.getElementById('edit-panel').style.display = 'none';
-      document.getElementById('btn-view').style.background = '#16a34a';
-      document.getElementById('btn-edit').style.background = '#6b7280';
+      setActive('btn-view', true);
+      setActive('btn-edit', false);
     }}
 
     async function showEdit() {{
       document.getElementById('view-panel').style.display = 'none';
       document.getElementById('edit-panel').style.display = '';
-      document.getElementById('btn-view').style.background = '#6b7280';
-      document.getElementById('btn-edit').style.background = '#2563eb';
+      setActive('btn-view', false);
+      setActive('btn-edit', true);
       await loadRaw();
       showRaw();
     }}
@@ -1053,15 +1218,15 @@ def schema_view():
     function showRaw() {{
       document.getElementById('raw-panel').style.display = '';
       document.getElementById('preview-panel').style.display = 'none';
-      document.getElementById('btn-raw').style.background = '#2563eb';
-      document.getElementById('btn-preview').style.background = '#6b7280';
+      setActive('btn-raw', true);
+      setActive('btn-preview', false);
     }}
 
     async function showPreview() {{
       document.getElementById('raw-panel').style.display = 'none';
       document.getElementById('preview-panel').style.display = '';
-      document.getElementById('btn-raw').style.background = '#6b7280';
-      document.getElementById('btn-preview').style.background = '#2563eb';
+      setActive('btn-raw', false);
+      setActive('btn-preview', true);
 
       const content = document.getElementById('schema-editor').value;
       const res = await fetch('/settings/schema/preview', {{
@@ -1161,16 +1326,16 @@ def duplicates_page():
     def sim_badge(val: float) -> str:
         """Farbiger Badge je nach Ähnlichkeitswert."""
         if val >= 0.80:
-            color = "#dc2626"
+            color = "#ef4444"
             label = "sehr hoch"
         elif val >= 0.60:
-            color = "#ea580c"
+            color = "#f97316"
             label = "hoch"
         else:
-            color = "#ca8a04"
+            color = "#eab308"
             label = "mittel"
         return (
-            f'<span class="badge" style="background:{color};">'
+            f'<span class="badge" style="color:{color};background-color:{color}1a;">'
             f'{label} ({int(val*100)}%)</span>'
         )
 
@@ -1245,7 +1410,8 @@ def duplicates_page():
         history_html = ""
 
     body = f"""
-    <h1>🔍 Duplikat-Scanner</h1>
+    <h1 style="display:flex;align-items:center;gap:10px;">
+      <i data-lucide="copy" style="width:24px;height:24px;color:#7c6ef0;"></i>Duplikat-Scanner</h1>
     {scan_info}
 
     <div style="margin-bottom:20px;display:flex;gap:12px;flex-wrap:wrap;">
@@ -1323,7 +1489,7 @@ async def merge_duplicates(request: Request):
     if result["status"] == "error":
         body = (
             f'<h1>Fehler beim Zusammenführen</h1>'
-            f'<div class="card" style="border-color:#dc2626;">'
+            f'<div class="card" style="border-color:#ef4444;">'
             f'<p>{result["error"]}</p></div>'
             f'<p><a href="/duplicates">← Zurück</a></p>'
         )
