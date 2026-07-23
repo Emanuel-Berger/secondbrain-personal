@@ -3,7 +3,7 @@ konzept: second-brain-claude
 quelle: 20260618-105835.md, 20260618-110101.md, 20260618-111521.md, 20260619-104145.md, 20260620-083509.md, 20260620-084654.md
 letzte_aktualisierung: 2026-06-22
 status: stabil
-verknuepft_mit: [karpathy-second-brain, rag-overview, rag-llm-wiki-integration, neurosymbolische-systeme, wissensmanagement, wissensmanagement-und-erp, second-brain-principles, second-brain-development-challenges, llm-wiki-vs-rag, llm-wiki-konzept, ki-und-fuehrung]
+verknuepft_mit: [karpathy-second-brain, rag-overview, rag-llm-wiki-integration, neurosymbolische-systeme, wissensmanagement, wissensmanagement-und-erp, second-brain-principles, second-brain-development-challenges, llm-wiki-vs-rag, llm-wiki-konzept, ki-und-fuehrung, vibe-coding]
 ---
 
 # Einsatz von Claude als Agent für Second Brain-Systeme

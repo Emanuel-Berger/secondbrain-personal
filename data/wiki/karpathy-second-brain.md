@@ -1,10 +1,9 @@
-```markdown
 ---
 konzept: karpathy-second-brain
-quelle: 20260618-105835.md, 20260618-110101.md, 20260618-111521.md
-letzte_aktualisierung: 2026-06-22
+quelle: 20260618-105835.md, 20260618-110101.md, 20260618-111521.md, 20260723-090302.md
+letzte_aktualisierung: 2026-07-23
 status: stabil
-verknuepft_mit: [llm-wiki-vs-rag, second-brain-claude, rag-overview, neurosymbolische-systeme, claude-code, second-brain-development-challenges, ki-und-fuehrung]
+verknuepft_mit: [llm-wiki-vs-rag, second-brain-claude, rag-overview, neurosymbolische-systeme, second-brain-development-challenges, ki-und-fuehrung, vibe-coding, llm-wiki-konzept]
 ---
 
 # Karpathy's Second Brain
@@ -45,10 +44,13 @@ Ein selbstaktualisierendes Wissenssystem, das Rohdaten in `/raw/` sammelt und st
 ### Vergleich mit RAG
 Karpathys Ansatz ersetzt klassische RAG-Pipelines durch ein **statisches, aber direkt im Kontext verfügbares Wissen**. Während RAG für große, dynamische Datenmengen geeignet ist, eignet sich das Second Brain für **kompakte, stabile Wissensbasen**, bei denen die Zuverlässigkeit durch direkte Kontextnutzung höher ist. Der Ansatz minimiert den Token-Verbrauch und vermeidet die Komplexität einer Retrieval-Pipeline, indem er Wissen vorab verdichtet und verlinkt.
 
+### Praktische Umsetzung mit Vibe Coding (Update Juli 2026)
+Die eigene Entwicklung einer Second Brain-Anwendung nach diesem Prinzip erfolgte mit **Claude Code von Anthropic** im Stil des sogenannten **Vibe Coding** – einem KI-gestützten Entwicklungsansatz, bei dem Anforderungen in natürlicher Sprache formuliert und iterativ durch den Agenten umgesetzt werden. Dies zeigt, dass das Second Brain-Konzept nicht nur als Wissenssystem, sondern auch als Entwicklungsprojekt mit KI-Werkzeugen realisierbar ist. Offen bleibt, wie ein solches System von der Prototyp- in eine produktionsreife Unternehmensanwendung überführt werden kann. → Siehe [[vibe-coding]].
+
 ## Verwandte Gedanken
 - [[llm-wiki-vs-rag]] (Vergleich mit RAG und Hybridansätzen)
 - [[second-brain-claude]] (Einsatz von Claude als Agent und technische Umsetzung)
 - [[rag-overview]] (Herausforderungen und Alternativen zu RAG)
 - [[neurosymbolische-systeme]] (Mögliche Ergänzung für strukturierte Daten)
-- [[claude-code]] (Technische Details zur Agenten-Implementierung)
-```
+- [[vibe-coding]] (Entwicklungsstil beim Aufbau dieser Anwendung)
+- [[llm-wiki-konzept]] (Grundlegendes Konzept des LLM-Wiki)
