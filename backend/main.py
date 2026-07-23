@@ -28,7 +28,7 @@ import re
 from pathlib import Path
 
 import markdown
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
@@ -110,6 +110,7 @@ NAV_ITEMS = [
     ("/graph",      "Graph"),
     ("/gaps",       "Offene Fragen"),
     ("/duplicates", "🔍 Duplikate"),
+    ("/imports",    "Import"),
     ("/settings",   "⚙ Einstellungen"),
 ]
 
@@ -645,6 +646,98 @@ def trigger_question_agent():
     </p>
     """
     return HTMLResponse(page_wrapper("Fragen-Agent-Lauf", body))
+
+
+# ── Chat-Import (Claude.ai-Export) ────────────────────────────────────────────
+# Bewusst nur manuell ausloesbar (Datei hochladen + Button), kein
+# Hintergrund-Watcher - analog zu Duplikat-Scan/Neo4j-Sync/Fragen-Agent soll
+# eine potenziell teure/folgenreiche Aktion (hunderte neue Rohnotizen moeglich)
+# nie unbeaufsichtigt im Hintergrund laufen.
+
+@app.get("/imports", response_class=HTMLResponse)
+def imports_page():
+    history = database.get_sync_log(action="import", limit=10)
+
+    if history:
+        rows = "".join(
+            f'<tr><td>{h["created_at"][:16]}</td>'
+            f'<td><code>{h["filename"]}</code></td>'
+            f'<td>{h["status"]}</td>'
+            f'<td style="font-size:12px;">{h["detail"] or ""}</td></tr>'
+            for h in history
+        )
+        history_html = (
+            f'<table><tr><th>Zeit</th><th>Datei</th><th>Status</th><th>Details</th></tr>'
+            f'{rows}</table>'
+        )
+    else:
+        history_html = '<p class="empty">Noch keine Importe durchgeführt.</p>'
+
+    body = f"""
+    <h1>Chat-Import</h1>
+    <p class="meta">
+      Importiert einen Claude.ai-Konversations-Export (<code>conversations.json</code>)
+      als Rohnotizen — pro Frage/Antwort-Paar eine eigene Datei in <code>data/raw/</code>.
+      Export von claude.ai: Einstellungen → Datenschutz → Daten exportieren.
+    </p>
+    <div class="card">
+      <form method="post" action="/imports/upload" enctype="multipart/form-data">
+        <input type="file" name="file" accept=".json" required>
+        <button type="submit">Importieren</button>
+      </form>
+      <p class="meta" style="margin-top:12px;margin-bottom:0;">
+        Ein großer Export (viele Konversationen) kann mehrere hundert Rohnotizen erzeugen —
+        der nächste Wiki-Agent-Lauf liest anschließend alle Rohnotizen auf einmal ein.
+        Bei einem sehr großen Verlauf lieber in kleineren Häppchen importieren.
+      </p>
+    </div>
+    <h2>Verlauf</h2>
+    {history_html}
+    """
+    return HTMLResponse(page_wrapper("Chat-Import", body, active="/imports"))
+
+
+@app.post("/imports/upload")
+async def upload_import(file: UploadFile = File(...)):
+    import json
+    import conversation_importer
+
+    raw = await file.read()
+    filename = file.filename or "export.json"
+
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        database.log_sync(filename, "import", "error", f"Ungültiges JSON: {e}")
+        body = (
+            f'<h1>Import fehlgeschlagen</h1>'
+            f'<div class="card" style="border-color:#ef4444;"><p>Ungültiges JSON: {e}</p></div>'
+            f'<p><a href="/imports">← Zurück</a></p>'
+        )
+        return HTMLResponse(page_wrapper("Import-Fehler", body))
+
+    result = conversation_importer.import_export_data(data)
+    detail = (
+        f"{result['conversations']} Konversation(en), {result['notes_written']} Notiz(en), "
+        f"{result['notes_skipped']} bereits importiert"
+    )
+    database.log_sync(filename, "import", result["status"], detail)
+
+    error_html = f'<p style="color:#ef4444;">{result["error"]}</p>' if result["error"] else ""
+    body = f"""
+    <h1>Import abgeschlossen</h1>
+    <div class="card">
+      <p>Konversationen: <strong>{result['conversations']}</strong></p>
+      <p>Notizen geschrieben: <strong>{result['notes_written']}</strong></p>
+      <p>Bereits importiert (übersprungen): <strong>{result['notes_skipped']}</strong></p>
+      {error_html}
+    </div>
+    <p>
+      <a href="/raw">→ Rohnotizen ansehen</a> &nbsp;|&nbsp;
+      <a href="/imports">← Zurück</a>
+    </p>
+    """
+    return HTMLResponse(page_wrapper("Import-Ergebnis", body))
 
 
 # ── Einstellungen: Provider/Modell + Zeitplan ─────────────────────────────────

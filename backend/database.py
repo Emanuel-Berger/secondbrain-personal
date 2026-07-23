@@ -106,6 +106,12 @@ def init_db():
                 candidates_found INTEGER NOT NULL,
                 created_at      TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS imported_pairs (
+                content_hash TEXT PRIMARY KEY,
+                conv_id      TEXT,
+                created_at   TEXT NOT NULL
+            );
         """)
 
         # Migration fuer bereits bestehende Datenbanken: 'optimizations' wurde
@@ -228,6 +234,43 @@ def log_sync(filename: str, action: str, status: str, detail: str = ""):
             """INSERT INTO sync_log (id, filename, action, status, detail, created_at)
                VALUES (?, ?, ?, ?, ?, ?)""",
             (str(uuid.uuid4()), filename, action, status, detail, datetime.utcnow().isoformat())
+        )
+
+
+def get_sync_log(action: str | None = None, limit: int = 10) -> list[dict]:
+    """Verlauf von log_sync()-Eintraegen, z.B. fuer die Chat-Import-Historie."""
+    with get_db() as conn:
+        query = "SELECT * FROM sync_log"
+        params: tuple = ()
+        if action:
+            query += " WHERE action = ?"
+            params = (action,)
+        query += " ORDER BY created_at DESC LIMIT ?"
+        rows = conn.execute(query, params + (limit,)).fetchall()
+        return [dict(row) for row in rows]
+
+
+# ---------- Chat-Import Dedup (imported_pairs) --------------------------------
+
+def is_pair_imported(content_hash: str) -> bool:
+    """
+    Prueft ob ein Frage/Antwort-Paar (per Hash ueber Frage+Antwort-Text)
+    bereits importiert wurde - unabhaengig von Dateiname, Chunk-Aufteilung
+    oder einer spaeteren Umbenennung der Ursprungskonversation.
+    """
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM imported_pairs WHERE content_hash = ?", (content_hash,)
+        ).fetchone()
+        return row is not None
+
+
+def mark_pair_imported(content_hash: str, conv_id: str):
+    with get_db() as conn:
+        conn.execute(
+            """INSERT OR IGNORE INTO imported_pairs (content_hash, conv_id, created_at)
+               VALUES (?, ?, ?)""",
+            (content_hash, conv_id, datetime.utcnow().isoformat())
         )
 
 
