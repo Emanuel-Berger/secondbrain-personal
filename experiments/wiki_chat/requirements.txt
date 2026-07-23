@@ -1,0 +1,4 @@
+httpx
+neo4j>=5.24,<6.0
+certifi
+rank-bm25
